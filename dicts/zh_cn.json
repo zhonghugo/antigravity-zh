@@ -5977,5 +5977,18 @@
   "≥ 5m": "≥ 5 分钟",
   "≥ 5s": "≥ 5 秒",
   "⚠️ Warning: \"Always Proceed\" is enabled without sandbox protection.": "⚠️ 警告：“总是直接继续”在无沙箱保护的情况下已启用。",
-  "⚠️ Warning: \"Always Proceed\" is enabled without sandbox protection. This is very dangerous and we do not recommend doing this.": "⚠️ 警告：“总是直接继续”在无沙箱保护的情况下已启用。这非常危险，我们不建议这样做。"
+  "⚠️ Warning: \"Always Proceed\" is enabled without sandbox protection. This is very dangerous and we do not recommend doing this.": "⚠️ 警告：“总是直接继续”在无沙箱保护的情况下已启用。这非常危险，我们不建议这样做。",
+  "Antigravity Starter Quota": "Antigravity 入门额度",
+  "Available on paid Google AI Pro and Ultra plans.": "仅限付费 Google AI Pro 和 Ultra 套餐。",
+  "Available on paid Google AI Pro and Ultra plans. Not included with your current plan.": "仅限付费 Google AI Pro 和 Ultra 套餐。您当前套餐不包含此模型。",
+  "Higher limits on AI Pro": "AI Pro 提供更高额度",
+  "Higher limits on AI Ultra": "AI Ultra 提供更高额度",
+  "Not included with your current plan.": "您当前套餐不包含此模型。",
+  "Paid Pro": "付费 Pro",
+  "Start paid Pro for Argon & Neon": "开通付费 Pro，使用 Argon 与 Neon",
+  "Starter Quota": "入门额度",
+  "Trial": "试用",
+  "Upgrade for access": "升级以解锁",
+  "Upgrade for highest rate limits": "升级以获得最高速率上限",
+  "Upgrade to AI Ultra": "升级到 AI Ultra"
 }

@@ -9,7 +9,7 @@
 ## ✨ 特性
 
 - **零外部依赖**：纯 Python 标准库，`python3 install.py` 即装即用
-- **全界面汉化**：主界面、设置面板、侧边栏、弹窗、错误提示全覆盖（**5979 条词条 + 动态正则规则**）
+- **全界面汉化**：主界面、设置面板、侧边栏、弹窗、错误提示全覆盖（**5992 条词条 + 动态正则规则**）
 - **原生菜单 / 托盘翻译**：顶部菜单栏（File/Edit/View…）与系统托盘菜单一并汉化
 - **原生弹窗 / 加载画面**：退出确认弹窗、启动加载画面等主进程原生 UI 一并汉化
 - **跨平台**：macOS / Windows / Linux 自动探测安装路径
@@ -43,7 +43,7 @@ python3 install.py --status
 
 1. 解包 `app.asar`
 2. 向 `dist/preload.js` 与 `dist/ideInstall/wizardPreload.js` 注入 DOM 翻译引擎
-   （MutationObserver 实时监听 + 5979 条中英词典，属性/placeholder/title 一并翻译）
+   （MutationObserver 实时监听 + 5992 条中英词典，属性/placeholder/title 一并翻译）
 3. 向 `dist/menu.js` 注入原生菜单翻译、`dist/tray.js` 注入托盘菜单翻译
 4. 向 `dist/main.js` 注入退出确认弹窗翻译、`dist/loadingOverlay.js` 注入启动加载画面翻译
 5. 重新打包（`chrome-devtools-mcp` 保持 unpacked，不影响功能）
@@ -56,13 +56,26 @@ antigravity-zh/
 ├── install.py          # 主安装器（安装/还原/状态）
 ├── asar.py             # 纯 Python asar 解包/打包库
 ├── dicts/
-│   ├── zh_cn.json      # 5979 条全量翻译词典
+│   ├── zh_cn.json      # 5992 条全量翻译词典
 │   └── engine.js       # DOM 翻译引擎模板（含 __DICT_ITEMS__ 占位符与动态正则规则）
 ├── SKILL.md            # AI 智能体技能说明（可直接作为豆包工作 Skill 使用）
 └── LICENSE             # MIT
 ```
 
 ## 📝 更新日志
+
+### v1.3.4（2026-12-04）
+
+* 修复首页问候语整段英文（`Welcome back, zhenhong. Where should we pick up?`）：
+  用户名是动态值，改为正则模板处理，三种轮换问候（Welcome back / Hey / Good to see you）
+  的具名与匿名版本全部覆盖
+* 修复模型选择器与套餐提示英文：`Paid Pro`、`Upgrade for access`、
+  `Start paid Pro for Argon & Neon`、`Higher limits on AI Pro / Ultra`、
+  `Upgrade for highest rate limits`、`Upgrade to AI Ultra`、`Starter Quota`、
+  `Google AI Pro · Trial` 等词条补齐
+* 修复模型访问说明整段英文（`Available on paid Google AI Pro and Ultra plans.
+  Not included with your current plan.`）：整句与拆分句两种形式都能翻译
+* 词典：5992 条
 
 ### v1.3.3（2026-11-22）
 

@@ -699,6 +699,18 @@
       const k = MONTH_CN[mo.slice(0, 3).toLowerCase()] || mo;
       return (y ? y + '年' : '') + k + d + '日下线。';
     }],
+    // --- 首页问候语（用户名是动态值） ---
+    [/^Welcome back,\s*(.+?)\.\s*Where should we pick up\?$/i, '欢迎回来，$1。我们从哪里继续？'],
+    [/^Welcome back\.\s*Where should we pick up\?$/i, '欢迎回来。我们从哪里继续？'],
+    [/^Hey there,\s*what should we build today\?$/i, '您好，今天想构建点什么？'],
+    [/^Hey\s+(.+?),\s*what should we build today\?$/i, '您好，$1，今天想构建点什么？'],
+    [/^Good to see you,\s*(.+?)\.\s*What's next\?$/i, '您好，$1，接下来做什么？'],
+    [/^Good to see you\.\s*What's next\?$/i, '您好，接下来做什么？'],
+    [/^Hey\s+([^,!?.]{1,40})!$/i, '您好，$1！'],
+    // --- 套餐与模型访问提示（服务端下发） ---
+    [/^Available on paid Google AI Pro and Ultra plans\.?\s*Not included with your current plan\.?$/i, '仅限付费 Google AI Pro 和 Ultra 套餐。您当前套餐不包含此模型。'],
+    [/^Available on paid Google AI Pro and Ultra plans\.?$/i, '仅限付费 Google AI Pro 和 Ultra 套餐。'],
+    [/^Not included with your current plan\.?$/i, '您当前套餐不包含此模型。'],
     // --- 吸收自 Zero-Touch 项目（antigravity-chinese-Zero-Touch） ---
     [/^(\d+)\s*([smhd])\s+ago$/i, function (m, n, u) { return n + ' ' + { s: '秒', m: '分钟', h: '小时', d: '天' }[u.toLowerCase()] + '前'; }],
     [/^Load older messages,\s*showing\s+(\d+)\s+of\s+(\d+)$/i, '加载更早的消息（已显示 $1 / $2）'],

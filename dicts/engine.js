@@ -406,6 +406,65 @@
   // ===== 外部词典热加载（借鉴 Zero-Touch 架构）=====
   // 从 ~/.antigravity-zh/zh-CN.json 读外部词典，覆盖嵌入词典；文件变化时自动重载
   let combinedDict, sortedKeysAll, longKeysSorted;
+  // ===== 性能索引（性能补丁）=====
+  // 原实现每次翻译都要遍历全部 5992 词条并为每条编译一次 RegExp，
+  // 设置页这类文本节点密集的页面因此耗时数十秒。此处改为按首词建倒排索引，
+  // 候选词条从 5992 降到个位/十位数，配合原文子串预筛与结果缓存。
+  const firstWordIndex = Object.create(null); // 小写首词 -> [词条...]（长度降序）
+  let wildcardKeys = [];                      // 不以字母数字开头的词条（少量）
+  const trCache = new Map();                  // 原文 -> 译文 缓存
+  const regexCache = new Map();               // 词条 -> 预编译正则（避免逐次 new RegExp）
+
+  function rebuildFirstWordIndex() {
+    for (const q in firstWordIndex) delete firstWordIndex[q];
+    wildcardKeys = [];
+    for (let i = 0; i < sortedKeysAll.length; i++) {
+      const k = sortedKeysAll[i];
+      const m = /^[A-Za-z0-9][A-Za-z0-9'\u2019-]*/.exec(k);
+      if (!m) { wildcardKeys.push(k); continue; }
+      const fw = m[0].toLowerCase();
+      if (!firstWordIndex[fw]) firstWordIndex[fw] = [];
+      firstWordIndex[fw].push(k);
+    }
+  }
+
+  // 从原文中挑出可能命中的词条：首词必须在原文里出现，且整条词条是原文子串。
+  // 正则替换要求词条以词边界起止，故首词必为原文中的一个 token，索引是完备的。
+  function candidateKeys(src, minLen) {
+    const seen = Object.create(null);
+    const out = [];
+    const lowerSrc = src.toLowerCase();
+    function take(k) {
+      if (k.length < minLen || k.length > src.length) return;
+      if (seen[k]) return;
+      if (src.indexOf(k) === -1 && lowerSrc.indexOf(k.toLowerCase()) === -1) return;
+      seen[k] = 1;
+      out.push(k);
+    }
+    const toks = src.match(/[A-Za-z][A-Za-z'\u2019-]*/g);
+    if (toks) {
+      for (let i = 0; i < toks.length; i++) {
+        const bucket = firstWordIndex[toks[i].toLowerCase()];
+        if (bucket) for (let j = 0; j < bucket.length; j++) take(bucket[j]);
+      }
+    }
+    for (let i = 0; i < wildcardKeys.length; i++) take(wildcardKeys[i]);
+    out.sort(function (a, b) { return b.length - a.length; });
+    return out;
+  }
+
+  // 词条正则缓存：词边界规则只取决于词条本身，可全局复用（String.replace 会自动重置 lastIndex）。
+  // 原实现每次翻译对每条词条都 new RegExp，是全流程最大的开销来源。
+  function keyRegex(k) {
+    let r = regexCache.get(k);
+    if (r) return r;
+    const startBoundary = /^[a-zA-Z0-9]/.test(k) ? '(?<![A-Za-z0-9/-])' : '';
+    const endBoundary = /[a-zA-Z0-9]$/.test(k) ? '(?![A-Za-z0-9/-])' : '';
+    r = new RegExp(startBoundary + escapeRegExp(k) + endBoundary, 'gi');
+    regexCache.set(k, r);
+    return r;
+  }
+
   function rebuildDict() {
     combinedDict = Object.assign({}, coreWords, dictionary);
     sortedKeysAll = Object.keys(combinedDict).sort((a, b) => b.length - a.length);
@@ -416,6 +475,9 @@
       const norm = nk.replace(/\s+/g, ' ').trim();
       if (norm && norm !== nk && !(norm in normIndex)) normIndex[norm] = combinedDict[nk];
     }
+    rebuildFirstWordIndex();
+    regexCache.clear(); // 词典热重载后词条变更，旧正则缓存作废
+    trCache.clear();    // 旧译文同步作废
   }
   rebuildDict();
 
@@ -735,7 +797,7 @@
     [/^Yes, allow '([\s\S]+)'$/i, '是，允许 \'$1\'']
   ];
 
-  function translateString(text) {
+  function translateStringRaw(text) {
     if (!text) return text;
     const trimmed = text.trim();
     if (!trimmed) return text;
@@ -800,11 +862,11 @@
       return text.replace(trimmed, normIndex[normTrimmed]);
     }
     
+    // 优化：走 O(1) 小写索引（lowerIndex 已覆盖全部词条），避免遍历 5992 条词条
     const trimmedLower = trimmed.toLowerCase();
-    for (const key in dictionary) {
-      if (key.toLowerCase() === trimmedLower) {
-        return text.replace(trimmed, dictionary[key]);
-      }
+    const lowerHit = lowerIndex[trimmedLower];
+    if (lowerHit) {
+      return text.replace(trimmed, combinedDict[lowerHit]);
     }
 
     // 2. Intelligent Punctuation Stripping & Reconstruction
@@ -836,13 +898,9 @@
     if (dictionary[core]) {
       coreTranslated = dictionary[core];
     } else {
-      const coreLower = core.toLowerCase();
-      for (const key in dictionary) {
-        if (key.toLowerCase() === coreLower) {
-          coreTranslated = dictionary[key];
-          break;
-        }
-      }
+      // 优化：O(1) 索引查表，替代原先的 5992 条全量遍历
+      const coreLowerHit = lowerIndex[core.toLowerCase()];
+      if (coreLowerHit) coreTranslated = combinedDict[coreLowerHit];
     }
 
     if (coreTranslated) {
@@ -879,13 +937,10 @@
       let longTemp = core;
       let longReplaced = false;
       let longMatchedChars = 0;
-      const longKeys = longKeysSorted; // 预排序缓存（已过滤 >=4 字符）
+      const longKeys = candidateKeys(core, 4); // 性能补丁：按首词倒排索引取候选（原为全量 5992 条）
       for (var ki = 0; ki < longKeys.length; ki++) {
         var lkey = longKeys[ki];
-        var lescaped = escapeRegExp(lkey);
-        var lstartBoundary = /^[a-zA-Z0-9]/.test(lkey) ? '(?<![A-Za-z0-9/-])' : '';
-        var lendBoundary = /[a-zA-Z0-9]$/.test(lkey) ? '(?![A-Za-z0-9/-])' : '';
-        var lregex = new RegExp(lstartBoundary + lescaped + lendBoundary, 'gi');
+        var lregex = keyRegex(lkey); // 性能补丁：复用预编译正则
         longTemp = longTemp.replace(lregex, function (m) {
           longMatchedChars += (m.match(/[A-Za-z]/g) || []).length;
           longReplaced = true;
@@ -930,14 +985,10 @@
     }
     let temp = core;
     let replaced = false;
-    const sortedKeys = sortedKeysAll; // 预排序缓存
+    const sortedKeys = candidateKeys(core, 0); // 性能补丁：候选筛选，替代全量遍历
     for (const key of sortedKeys) {
       if (key.length <= 3 && !/^[a-zA-Z0-9]+$/.test(key)) continue;
-      const escapedKey = escapeRegExp(key);
-      // 连字符视为单词一部分（见上方长文本分支说明），防止复合词被拆词误翻
-      const startBoundary = /^[a-zA-Z0-9]/.test(key) ? '(?<![A-Za-z0-9/-])' : '';
-      const endBoundary = /[a-zA-Z0-9]$/.test(key) ? '(?![A-Za-z0-9/-])' : '';
-      const regex = new RegExp(startBoundary + escapedKey + endBoundary, 'gi');
+      const regex = keyRegex(key); // 性能补丁：复用预编译正则
       temp = temp.replace(regex, function (m) {
         replaced = true;
         return combinedDict[key];
@@ -951,6 +1002,18 @@
       finalTranslated += trailPunc;
     }
     return text.replace(trimmed, finalTranslated);
+  }
+
+  // 带结果缓存的对外入口：设置页等页面存在大量重复文案（同一句话渲染多次），
+  // 命中缓存可直接跳过整条翻译流程。词典热重载时由 rebuildDict 清空。
+  function translateString(text) {
+    if (!text) return text;
+    const hit = trCache.get(text);
+    if (hit !== undefined) return hit;
+    const out = translateStringRaw(text);
+    if (trCache.size >= 20000) trCache.clear();
+    trCache.set(text, out);
+    return out;
   }
 
   // 用于模糊匹配类名中包含代码/预览/diff相关关键词的正则

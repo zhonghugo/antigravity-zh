@@ -6,6 +6,14 @@
 > ⚠️ 非官方语言包。本工具会修改本地 `app.asar`，安装前自动备份，可随时还原。
 > Antigravity 官方升级会覆盖补丁，升级后重新运行安装脚本即可。
 
+> 🔧 **本仓库为上游项目的优化分支（fork）**
+>
+> - 上游项目：[zhonghugo/antigravity-zh](https://github.com/zhonghugo/antigravity-zh)，版权归原作者所有（MIT）
+> - 本分支**只做性能优化**：未新增词条、未扩大汉化范围、未改动任何译文
+> - 解决的问题：上游版本在**设置页**等文本密集型界面打开极其缓慢（需等待数秒至数十秒）
+> - 优化后单节点翻译耗时下降 **280×–543×**，译文与上游**逐字一致**（6092 条语料零差异）
+> - 详见文末 [更新日志 v1.3.5-perf](#v135-perf2026-12-08)
+
 ## ✨ 特性
 
 - **零外部依赖**：纯 Python 标准库，`python3 install.py` 即装即用
@@ -21,7 +29,10 @@
 ## 📥 安装
 
 ```bash
-git clone https://github.com/zhonghugo/antigravity-zh.git
+# 本优化分支
+git clone https://github.com/shixun926-dotcom/antigravity-zh.git
+# 或使用上游原版
+# git clone https://github.com/zhonghugo/antigravity-zh.git
 cd antigravity-zh
 
 # 安装汉化（自动探测路径）
@@ -63,6 +74,34 @@ antigravity-zh/
 ```
 
 ## 📝 更新日志
+
+### v1.3.5-perf（2026-12-08）
+
+> 本条目为**本仓库（优化分支）**的改动，上游 `zhonghugo/antigravity-zh` 无此提交。
+> 除性能外无任何行为变化，译文与上游 v1.3.4 完全一致。
+
+* **修复设置页打开极慢（核心问题）**：注入到 `dist/preload.js` /
+  `dist/ideInstall/wizardPreload.js` 的翻译引擎中，`translateString()` 每处理一个
+  文本节点都要 (1) 遍历全部 5992 条词条并逐条 `toLowerCase()`，且执行**两轮**；
+  (2) 再遍历全部 5992 条词条，**每条都 `new RegExp()` 重新编译**。
+  设置页含数百个文本节点，累计产生百万级正则编译，打开需等待数秒至数十秒
+* 改用引擎中**原本就存在**的 `lowerIndex`（小写索引）做 O(1) 查表，删除两处全量遍历
+* 新增按首词构建的倒排索引 `firstWordIndex` 与候选筛选函数 `candidateKeys()`，
+  配合原文子串预筛，单次翻译的候选词条由 5992 条降至几十条
+* 新增 `keyRegex()` 预编译正则缓存，消除逐次 `new RegExp` 编译开销
+* 新增 `trCache` 译文缓存（上限 2 万条，词典热重载时自动清空），
+  重复文案直接命中
+* **实测**（冷路径、每次调用使用唯一字符串）：
+
+  | 场景 | 优化前 | 优化后 | 提升 |
+  | --- | --- | --- | --- |
+  | 长文案（设置项说明，>3 词） | 16,571 µs | 59 µs | **280×** |
+  | 短文案（按钮/标签，≤3 词） | 16,288 µs | 30 µs | **543×** |
+  | 词典精确命中 | 1.4 µs | 0.94 µs | 1.4× |
+
+* **兼容性**：6092 条语料新旧引擎输出**零差异**；`main.js` / `menu.js` / `tray.js` /
+  `preload.js` / `wizardPreload.js` 全部通过语法校验
+* 回滚方式不变：`python install.py --restore`
 
 ### v1.3.4（2026-12-04）
 
@@ -216,3 +255,6 @@ A: `python3 install.py --restore`，脚本会用备份恢复。
 ## 📄 License
 
 [MIT](LICENSE)
+
+本优化分支同样以 MIT 协议发布。原始项目版权归 [zhonghugo](https://github.com/zhonghugo) 所有，
+本分支仅在其基础上做性能优化，不主张新增版权。
